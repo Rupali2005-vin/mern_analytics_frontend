@@ -11,14 +11,20 @@ function TransactionForm({ onAddTransaction }) {
         category: "Salary"
     });
 
+    const [submitting, setSubmitting] = useState(false);
+
+    // HANDLE INPUT CHANGE
     const handleChange = (e) => {
-        setFormData({
-            ...formData,
-            [e.target.name]: e.target.value
-        });
+        const { name, value } = e.target;
+
+        setFormData(prev => ({
+            ...prev,
+            [name]: value
+        }));
     };
 
-    const handleSubmit = (e) => {
+    // HANDLE FORM SUBMIT
+    const handleSubmit = async (e) => {
         e.preventDefault();
 
         if (!formData.details.trim()) {
@@ -31,19 +37,31 @@ function TransactionForm({ onAddTransaction }) {
             return;
         }
 
-        onAddTransaction({
-            ...formData,
-            id: Date.now(),
-            details: formData.details.trim(),
-            amount: Number(formData.amount)
-        });
+        try {
+            setSubmitting(true);
 
-        setFormData({
-            details: "",
-            amount: "",
-            type: "income",
-            category: "Salary"
-        });
+            const saved = await onAddTransaction({
+                details: formData.details.trim(),
+                amount: Number(formData.amount),
+                type: formData.type,
+                category: formData.category
+            });
+
+            if (saved) {
+                setFormData({
+                    details: "",
+                    amount: "",
+                    type: "income",
+                    category: "Salary"
+                });
+            }
+
+        } catch (error) {
+            console.error("FORM SUBMIT ERROR:", error);
+            // Do not clear form when saving fails
+        } finally {
+            setSubmitting(false);
+        }
     };
 
     return (
@@ -61,6 +79,7 @@ function TransactionForm({ onAddTransaction }) {
                         value={formData.details}
                         onChange={handleChange}
                         placeholder="Enter Details"
+                        required
                     />
 
                     <input
@@ -71,6 +90,7 @@ function TransactionForm({ onAddTransaction }) {
                         placeholder="Enter Amount"
                         min="0.01"
                         step="0.01"
+                        required
                     />
 
                     <select
@@ -98,8 +118,11 @@ function TransactionForm({ onAddTransaction }) {
 
                 </div>
 
-                <button type="submit">
-                    Add Transaction
+                <button
+                    type="submit"
+                    disabled={submitting}
+                >
+                    {submitting ? "Adding..." : "Add Transaction"}
                 </button>
 
             </form>
