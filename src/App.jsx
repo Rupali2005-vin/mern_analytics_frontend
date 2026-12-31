@@ -1,157 +1,138 @@
 
-import React, { useState, useCallback, useEffect } from "react";
+import React, { useState, useCallback } from "react";
 import toast, { Toaster } from "react-hot-toast";
 
 import Header from "./components/Header";
 import TransactionForm from "./components/TransactionForm";
 import TransactionList from "./components/TransactionList";
 
-const API_URL = import.meta.env.VITE_API_URL;
-
 function App() {
-    const [transactions, setTransactions] = useState([]);
-    const [loading, setLoading] = useState(false);
 
-    // GET TRANSACTIONS FROM MONGODB
-    const fetchTransactions = useCallback(async () => {
-        try {
-            setLoading(true);
-
-            const response = await fetch(
-                `${API_URL}/transactions/get`
-            );
-
-            const result = await response.json();
-
-            if (!response.ok || result.success === false) {
-                throw new Error(
-                    result.error ||
-                    result.message ||
-                    "Failed to fetch transactions"
-                );
-            }
-
-            const formattedData = (result.data || []).map(item => ({
-                ...item,
-                id: item._id,
-                details: item.title,
-                amount: Number(item.amount)
-            }));
-
-            setTransactions(formattedData);
-
-            return true;
-
-        } catch (error) {
-            console.error("FETCH ERROR:", error);
-            toast.error(error.message || "Unable to load transactions");
-            throw error;
-
-        } finally {
-            setLoading(false);
+    const [transactions, setTransactions] = useState([
+        {
+            id: 1,
+            details: "College Training",
+            amount: 45000,
+            type: "income",
+            category: "Utilities"
+        },
+        {
+            id: 2,
+            details: "Gemini Subscription",
+            amount: 5200,
+            type: "expense",
+            category: "Tech"
+        },
+        {
+            id: 3,
+            details: "Dinner",
+            amount: 1000,
+            type: "expense",
+            category: "Food"
+        },
+        {
+            id: 4,
+            details: "Marketing",
+            amount: 1200,
+            type: "expense",
+            category: "Utilities"
+        },
+        {
+            id: 5,
+            details: "Dec Month Rent",
+            amount: 12000,
+            type: "expense",
+            category: "Rent"
+        },
+        {
+            id: 6,
+            details: "Monthly Salary",
+            amount: 135000,
+            type: "income",
+            category: "Salary"
         }
-    }, []);
+    ]);
 
-    // LOAD DATA WHEN PAGE OPENS
-    useEffect(() => {
-        if (!API_URL) {
-            toast.error("VITE_API_URL is missing");
-            return;
-        }
-
-        fetchTransactions().catch(() => {});
-    }, [fetchTransactions]);
-
-    // DASHBOARD CALCULATIONS
+    // Dashboard Calculations
     const totalIncome = transactions
         .filter(item => item.type === "income")
-        .reduce((total, item) => total + Number(item.amount), 0);
+        .reduce((total, item) => total + item.amount, 0);
 
     const totalExpense = transactions
         .filter(item => item.type === "expense")
-        .reduce((total, item) => total + Number(item.amount), 0);
+        .reduce((total, item) => total + item.amount, 0);
 
     const netBalance = totalIncome - totalExpense;
 
-    // ADD TRANSACTION
-    const addTransaction = useCallback(async (newTransaction) => {
-        try {
-            const response = await fetch(
-                `${API_URL}/transactions/create`,
-                {
-                    method: "POST",
-                    headers: {
-                        "Content-Type": "application/json"
-                    },
-                    body: JSON.stringify({
-                        title: newTransaction.details,
-                        amount: Number(newTransaction.amount),
-                        type: newTransaction.type,
-                        category: newTransaction.category
-                    })
-                }
-            );
+    // Add Transaction
+    const addTransaction = useCallback((newTransaction) => {
+        setTransactions(prev => [...prev, newTransaction]);
+        toast.success("Transaction Added Successfully!");
+    }, []);
 
-            const result = await response.json();
+    // Delete Transaction
+    const deleteTransaction = useCallback((id) => {
+        setTransactions(prev =>
+            prev.filter(item => item.id !== id)
+        );
 
-            console.log("ADD RESPONSE:", result);
+        toast.success("Transaction Deleted Successfully!");
+    }, []);
 
-            if (!response.ok || result.success === false) {
-                throw new Error(
-                    result.error ||
-                    result.message ||
-                    "Transaction creation failed"
-                );
-            }
+    // Edit Transaction
+    const editTransaction = useCallback((transaction) => {
 
-            // Reload saved data
-            await fetchTransactions();
+        const details = window.prompt(
+            "Enter Details:",
+            transaction.details
+        );
 
-            toast.success("Transaction Added Successfully!");
+        if (details === null) return;
 
-            return true;
-
-        } catch (error) {
-            console.error("ADD TRANSACTION ERROR:", error);
-            toast.error(error.message || "Unable to add transaction");
-
-            throw error;
+        if (!details.trim()) {
+            toast.error("Details cannot be empty!");
+            return;
         }
-    }, [fetchTransactions]);
 
-    // DELETE TRANSACTION
-    const deleteTransaction = useCallback(async (id) => {
-        try {
-            const response = await fetch(
-                `${API_URL}/transactions/delete/${id}`,
-                {
-                    method: "DELETE"
-                }
-            );
+        const amount = window.prompt(
+            "Enter Amount:",
+            transaction.amount
+        );
 
-            const result = await response.json();
+        if (amount === null) return;
 
-            if (!response.ok || result.success === false) {
-                throw new Error(
-                    result.error ||
-                    result.message ||
-                    "Delete failed"
-                );
-            }
-
-            await fetchTransactions();
-
-            toast.success("Transaction Deleted Successfully!");
-
-        } catch (error) {
-            console.error("DELETE ERROR:", error);
-            toast.error(error.message || "Unable to delete transaction");
+        if (!amount.trim() || !Number.isFinite(Number(amount)) || Number(amount) <= 0) {
+            toast.error("Enter valid amount!");
+            return;
         }
-    }, [fetchTransactions]);
 
-    // EDIT TRANSACTION
-    const editTransaction = useCallback(() => {
-        toast.error("Edit API is not connected yet");
+        const category = window.prompt(
+            "Enter Category:",
+            transaction.category
+        );
+
+        if (category === null) return;
+
+        if (!category.trim()) {
+            toast.error("Category cannot be empty!");
+            return;
+        }
+
+        setTransactions(prev =>
+            prev.map(item =>
+                item.id === transaction.id
+                    ? {
+                        ...item,
+                        details: details.trim(),
+                        amount: Number(amount),
+                        category: category.trim()
+                    }
+                    : item
+            )
+        );
+
+        toast.success("Transaction Updated Successfully!");
+
     }, []);
 
     return (
@@ -162,7 +143,7 @@ function App() {
 
                 <Header />
 
-                {/* DASHBOARD */}
+                {/* Dashboard */}
                 <div className="dashboard">
 
                     <h2>Dashboard</h2>
@@ -187,21 +168,17 @@ function App() {
                     </div>
                 </div>
 
-                {/* TRANSACTION FORM */}
+                {/* Transaction Form */}
                 <TransactionForm
                     onAddTransaction={addTransaction}
                 />
 
-                {/* TRANSACTION LIST */}
-                {loading ? (
-                    <p>Loading transactions...</p>
-                ) : (
-                    <TransactionList
-                        transactions={transactions}
-                        onDelete={deleteTransaction}
-                        onEdit={editTransaction}
-                    />
-                )}
+                {/* Transaction List */}
+                <TransactionList
+                    transactions={transactions}
+                    onDelete={deleteTransaction}
+                    onEdit={editTransaction}
+                />
 
             </div>
         </>
