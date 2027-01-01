@@ -7,7 +7,7 @@ import Header from "./components/Header";
 import TransactionForm from "./components/TransactionForm";
 import TransactionList from "./components/TransactionList";
 
-const API = "http://localhost:7055/transactions";
+const API = "https://mern-analytics-backend-pofh.vercel.app/transactions";
 
 function App() {
 
