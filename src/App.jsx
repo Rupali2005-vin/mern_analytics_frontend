@@ -1,90 +1,109 @@
 
-import React, { useState, useCallback } from "react";
+import React, { useState, useCallback, useEffect } from "react";
 import toast, { Toaster } from "react-hot-toast";
+import axios from "axios";
 
 import Header from "./components/Header";
 import TransactionForm from "./components/TransactionForm";
 import TransactionList from "./components/TransactionList";
 
+const API = "http://localhost:7055/transactions";
+
 function App() {
 
-    const [transactions, setTransactions] = useState([
-        {
-            id: 1,
-            details: "College Training",
-            amount: 45000,
-            type: "income",
-            category: "Utilities"
-        },
-        {
-            id: 2,
-            details: "Gemini Subscription",
-            amount: 5200,
-            type: "expense",
-            category: "Tech"
-        },
-        {
-            id: 3,
-            details: "Dinner",
-            amount: 1000,
-            type: "expense",
-            category: "Food"
-        },
-        {
-            id: 4,
-            details: "Marketing",
-            amount: 1200,
-            type: "expense",
-            category: "Utilities"
-        },
-        {
-            id: 5,
-            details: "Dec Month Rent",
-            amount: 12000,
-            type: "expense",
-            category: "Rent"
-        },
-        {
-            id: 6,
-            details: "Monthly Salary",
-            amount: 135000,
-            type: "income",
-            category: "Salary"
-        }
-    ]);
+    const [transactions, setTransactions] = useState([]);
+    const [loading, setLoading] = useState(false);
 
-    // Dashboard Calculations
+    // GET TRANSACTIONS FROM DATABASE
+    const fetchTransactions = useCallback(async () => {
+        try {
+            setLoading(true);
+
+            const response = await axios.get(`${API}/get`);
+
+            if (response.data.success) {
+                setTransactions(response.data.data);
+            }
+
+        } catch (error) {
+            console.error("GET ERROR:", error);
+            toast.error("Unable to fetch transactions!");
+        } finally {
+            setLoading(false);
+        }
+    }, []);
+
+    useEffect(() => {
+        fetchTransactions();
+    }, [fetchTransactions]);
+
+    // DASHBOARD CALCULATIONS
     const totalIncome = transactions
         .filter(item => item.type === "income")
-        .reduce((total, item) => total + item.amount, 0);
+        .reduce((total, item) => total + Number(item.amount), 0);
 
     const totalExpense = transactions
         .filter(item => item.type === "expense")
-        .reduce((total, item) => total + item.amount, 0);
+        .reduce((total, item) => total + Number(item.amount), 0);
 
     const netBalance = totalIncome - totalExpense;
 
-    // Add Transaction
-    const addTransaction = useCallback((newTransaction) => {
-        setTransactions(prev => [...prev, newTransaction]);
-        toast.success("Transaction Added Successfully!");
+    // ADD TRANSACTION
+    const addTransaction = useCallback(async (newTransaction) => {
+        try {
+            const response = await axios.post(`${API}/create`, {
+                title: newTransaction.details,
+                amount: Number(newTransaction.amount),
+                type: newTransaction.type,
+                category: newTransaction.category
+            });
+
+            if (response.data.success) {
+                setTransactions(prev => [
+                    response.data.data,
+                    ...prev
+                ]);
+
+                toast.success("Transaction Added Successfully!");
+                return true;
+            }
+
+            return false;
+
+        } catch (error) {
+            console.error("ADD ERROR:", error);
+            toast.error(
+                error.response?.data?.message || "Transaction not added!"
+            );
+            return false;
+        }
     }, []);
 
-    // Delete Transaction
-    const deleteTransaction = useCallback((id) => {
-        setTransactions(prev =>
-            prev.filter(item => item.id !== id)
-        );
+    // DELETE TRANSACTION
+    const deleteTransaction = useCallback(async (id) => {
+        try {
+            await axios.delete(`${API}/delete/${id}`);
 
-        toast.success("Transaction Deleted Successfully!");
+            setTransactions(prev =>
+                prev.filter(item => item._id !== id)
+            );
+
+            toast.success("Transaction Deleted Successfully!");
+
+        } catch (error) {
+            console.error("DELETE ERROR:", error);
+            toast.error(
+                error.response?.data?.message || "Delete failed!"
+            );
+        }
     }, []);
 
-    // Edit Transaction
-    const editTransaction = useCallback((transaction) => {
+    // EDIT TRANSACTION
+    const editTransaction = useCallback(async (transaction) => {
 
         const details = window.prompt(
             "Enter Details:",
-            transaction.details
+            transaction.title
         );
 
         if (details === null) return;
@@ -101,7 +120,11 @@ function App() {
 
         if (amount === null) return;
 
-        if (!amount.trim() || !Number.isFinite(Number(amount)) || Number(amount) <= 0) {
+        if (
+            !amount.trim() ||
+            !Number.isFinite(Number(amount)) ||
+            Number(amount) <= 0
+        ) {
             toast.error("Enter valid amount!");
             return;
         }
@@ -118,20 +141,35 @@ function App() {
             return;
         }
 
-        setTransactions(prev =>
-            prev.map(item =>
-                item.id === transaction.id
-                    ? {
-                        ...item,
-                        details: details.trim(),
-                        amount: Number(amount),
-                        category: category.trim()
-                    }
-                    : item
-            )
-        );
+        try {
+            const response = await axios.put(
+                `${API}/update/${transaction._id}`,
+                {
+                    title: details.trim(),
+                    amount: Number(amount),
+                    type: transaction.type,
+                    category: category.trim()
+                }
+            );
 
-        toast.success("Transaction Updated Successfully!");
+            if (response.data.success) {
+                setTransactions(prev =>
+                    prev.map(item =>
+                        item._id === transaction._id
+                            ? response.data.data
+                            : item
+                    )
+                );
+
+                toast.success("Transaction Updated Successfully!");
+            }
+
+        } catch (error) {
+            console.error("UPDATE ERROR:", error);
+            toast.error(
+                error.response?.data?.message || "Update failed!"
+            );
+        }
 
     }, []);
 
@@ -174,11 +212,15 @@ function App() {
                 />
 
                 {/* Transaction List */}
-                <TransactionList
-                    transactions={transactions}
-                    onDelete={deleteTransaction}
-                    onEdit={editTransaction}
-                />
+                {loading ? (
+                    <p className="no-data">Loading Transactions...</p>
+                ) : (
+                    <TransactionList
+                        transactions={transactions}
+                        onDelete={deleteTransaction}
+                        onEdit={editTransaction}
+                    />
+                )}
 
             </div>
         </>

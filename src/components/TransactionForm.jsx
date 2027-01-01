@@ -11,6 +11,8 @@ function TransactionForm({ onAddTransaction }) {
         category: "Salary"
     });
 
+    const [loading, setLoading] = useState(false);
+
     const handleChange = (e) => {
         setFormData({
             ...formData,
@@ -18,7 +20,7 @@ function TransactionForm({ onAddTransaction }) {
         });
     };
 
-    const handleSubmit = (e) => {
+    const handleSubmit = async (e) => {
         e.preventDefault();
 
         if (!formData.details.trim()) {
@@ -31,19 +33,32 @@ function TransactionForm({ onAddTransaction }) {
             return;
         }
 
-        onAddTransaction({
-            ...formData,
-            id: Date.now(),
+        const newTransaction = {
             details: formData.details.trim(),
-            amount: Number(formData.amount)
-        });
+            amount: Number(formData.amount),
+            type: formData.type,
+            category: formData.category
+        };
 
-        setFormData({
-            details: "",
-            amount: "",
-            type: "income",
-            category: "Salary"
-        });
+        try {
+            setLoading(true);
+
+            const success = await onAddTransaction(newTransaction);
+
+            if (success) {
+                setFormData({
+                    details: "",
+                    amount: "",
+                    type: "income",
+                    category: "Salary"
+                });
+            }
+
+        } catch (error) {
+            console.error("FORM ERROR:", error);
+        } finally {
+            setLoading(false);
+        }
     };
 
     return (
@@ -98,8 +113,8 @@ function TransactionForm({ onAddTransaction }) {
 
                 </div>
 
-                <button type="submit">
-                    Add Transaction
+                <button type="submit" disabled={loading}>
+                    {loading ? "Adding..." : "Add Transaction"}
                 </button>
 
             </form>

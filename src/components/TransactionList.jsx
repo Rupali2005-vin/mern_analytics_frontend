@@ -37,7 +37,7 @@ function TransactionList({ transactions, onDelete, onEdit }) {
                         <th>Type</th>
                         <th>Amount</th>
                         <th>Category</th>
-                        <th></th>
+                        <th>Action</th>
                     </tr>
                 </thead>
 
@@ -45,11 +45,11 @@ function TransactionList({ transactions, onDelete, onEdit }) {
 
                     {filteredTransactions.map((item, index) => (
 
-                        <tr key={item.id}>
+                        <tr key={item._id}>
 
                             <td>{index + 1}</td>
 
-                            <td>{item.details}</td>
+                            <td>{item.title}</td>
 
                             <td>
                                 <span className={
@@ -67,7 +67,7 @@ function TransactionList({ transactions, onDelete, onEdit }) {
                                     : "expense"
                             }>
                                 {item.type === "income" ? "+" : "-"}
-                                {item.amount.toFixed(2)}
+                                {Number(item.amount).toFixed(2)}
                             </td>
 
                             <td>{item.category}</td>
@@ -83,7 +83,7 @@ function TransactionList({ transactions, onDelete, onEdit }) {
 
                                 <button
                                     className="delete-btn"
-                                    onClick={() => onDelete(item.id)}
+                                    onClick={() => onDelete(item._id)}
                                 >
                                     Delete
                                 </button>
